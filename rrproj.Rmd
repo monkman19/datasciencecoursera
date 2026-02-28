@@ -1,0 +1,87 @@
+```{r}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(dplyr)
+library(ggplot2)
+
+# Load the data
+activity_data <- read.csv("activity.csv")
+
+# Convert the date column to Date format
+activity_data$date <- as.Date(activity_data$date, "%Y-%m-%d")
+
+# Calculate total steps per day
+daily_steps <- activity_data %>%
+  group_by(date) %>%
+  summarize(total_steps = sum(steps, na.rm = TRUE))
+
+# Make a histogram of the total number of steps taken each day
+ggplot(daily_steps, aes(x = total_steps)) +
+  geom_histogram(binwidth = 2000, fill = "steelblue", color = "black") +
+  labs(title = "Histogram of Total Steps per Day", x = "Total Steps", y = "Frequency")
+
+# Calculate and report the mean and median
+mean_steps <- mean(daily_steps$total_steps, na.rm = TRUE)
+median_steps <- median(daily_steps$total_steps, na.rm = TRUE)
+
+print(paste("Mean daily steps:", mean_steps))
+print(paste("Median daily steps:", median_steps))
+#The mean total number of steps taken per day is **9354.23**, and the median total number of steps is **10395**.
+
+# Calculate average steps for each 5-minute interval
+interval_steps <- activity_data %>%
+  group_by(interval) %>%
+  summarize(avg_steps = mean(steps, na.rm = TRUE))
+
+# Make a time series plot
+ggplot(interval_steps, aes(x = interval, y = avg_steps)) +
+  geom_line(color = "darkred", size = 1) +
+  labs(title = "Average Daily Activity Pattern", x = "5-Minute Interval", y = "Average Steps")
+
+# Find the interval with the maximum average steps
+max_interval <- interval_steps$interval[which.max(interval_steps$avg_steps)]
+print(paste("Interval with maximum average steps:", max_interval))
+
+# Calculate total missing values
+total_na <- sum(is.na(activity_data$steps))
+print(paste("Total missing values:", total_na))
+
+# Create a new dataset and fill in missing values with the interval average
+imputed_data <- activity_data %>%
+  left_join(interval_steps, by = "interval") %>%
+  mutate(steps = ifelse(is.na(steps), avg_steps, steps)) %>%
+  select(-avg_steps) # Remove the extra column after using it
+
+# Calculate new total steps per day
+new_daily_steps <- imputed_data %>%
+  group_by(date) %>%
+  summarize(total_steps = sum(steps))
+
+# Make a new histogram
+ggplot(new_daily_steps, aes(x = total_steps)) +
+  geom_histogram(binwidth = 2000, fill = "forestgreen", color = "black") +
+  labs(title = "Histogram of Total Steps (Imputed Data)", x = "Total Steps", y = "Frequency")
+
+# Calculate new mean and median
+new_mean <- mean(new_daily_steps$total_steps)
+new_median <- median(new_daily_steps$total_steps)
+
+print(paste("New Mean after imputation:", new_mean))
+print(paste("New Median after imputation:", new_median))
+
+# Create a new factor variable for weekday/weekend
+imputed_data <- imputed_data %>%
+  mutate(day_type = ifelse(weekdays(date) %in% c("Saturday", "Sunday"), "weekend", "weekday")) %>%
+  mutate(day_type = as.factor(day_type))
+
+# Calculate average steps by interval and day_type
+pattern_by_day <- imputed_data %>%
+  group_by(interval, day_type) %>%
+  summarize(avg_steps = mean(steps))
+
+# Make a panel plot using ggplot2's facet_wrap
+ggplot(pattern_by_day, aes(x = interval, y = avg_steps, color = day_type)) +
+  geom_line() +
+  facet_wrap(~day_type, ncol = 1) +
+  labs(title = "Activity Patterns: Weekdays vs. Weekends", x = "Interval", y = "Number of Steps") +
+  theme(legend.position = "none")
+```
